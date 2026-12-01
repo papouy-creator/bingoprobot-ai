@@ -1,5 +1,19 @@
 {
   "name": "bingoprobot-ai",
   "main": "worker.js",
-  "compatibility_date": "2026-11-24"
+  "compatibility_date": "2026-11-24",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SIGNAL_TIMER",
+        "class_name": "SignalTimer"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["SignalTimer"]
+    }
+  ]
 }
