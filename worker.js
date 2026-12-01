@@ -23,7 +23,92 @@ export default {
     return new Response("OK");
     }
 
-    if (url.pathname === "/api/status") {
+   if (url.pathname === "/api/analyze") {
+  if (!env.TWELVE_DATA_API_KEY) {
+    return Response.json({
+      error: "TWELVE_DATA_API_KEY manquante"
+    }, { status: 500 });
+  }
+
+  const pairs = ["EUR/USD", "GBP/USD", "USD/JPY"];
+  const results = [];
+
+  for (const pair of pairs) {
+    const api = new URL("https://api.twelvedata.com/time_series");
+
+    api.searchParams.set("symbol", pair);
+    api.searchParams.set("interval", "1min");
+    api.searchParams.set("outputsize", "60");
+    api.searchParams.set("apikey", env.TWELVE_DATA_API_KEY);
+
+    const response = await fetch(api);
+    const data = await response.json();
+
+    if (!data.values || data.values.length < 50) {
+      results.push({
+        pair,
+        signal: "WAIT",
+        error: data.message || "Données insuffisantes"
+      });
+      continue;
+    }
+
+    const prices = data.values
+      .map(c => Number(c.close))
+      .reverse();
+
+    function ema(values, period) {
+      const k = 2 / (period + 1);
+      let value = values.slice(0, period)
+        .reduce((a, b) => a + b, 0) / period;
+
+      for (let i = period; i < values.length; i++) {
+        value = values[i] * k + value * (1 - k);
+      }
+      return value;
+    }
+
+    const e20 = ema(prices, 20);
+    const e50 = ema(prices, 50);
+
+    let gains = 0;
+    let losses = 0;
+
+    for (let i = prices.length - 14; i < prices.length; i++) {
+      const change = prices[i] - prices[i - 1];
+      if (change > 0) gains += change;
+      else losses -= change;
+    }
+
+    const rs = losses === 0 ? 100 : gains / losses;
+    const rsi = 100 - (100 / (1 + rs));
+
+    let signal = "WAIT";
+    let score = 50;
+
+    if (e20 > e50 && rsi > 50 && rsi < 70) {
+      signal = "BUY";
+      score = 70;
+    } else if (e20 < e50 && rsi < 50 && rsi > 30) {
+      signal = "SELL";
+      score = 70;
+    }
+
+    results.push({
+      pair,
+      signal,
+      confidence: score,
+      rsi: Number(rsi.toFixed(2)),
+      ema20: e20,
+      ema50: e50
+    });
+  }
+
+  return Response.json({
+    success: true,
+    results
+  });
+} if (url.pathname === "/api/status") {
       return Response.json({
         system: "BINGO AI PRO",
         status: "ONLINE",
