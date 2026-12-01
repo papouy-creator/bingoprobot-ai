@@ -260,3 +260,70 @@ fetch("/api/status").then(r=>r.json()).then(d=>{
     });
   }
 };
+export class SignalTimer {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    const data = await request.json();
+
+    await this.ctx.storage.put("pending_signal", data);
+
+    await this.ctx.storage.setAlarm(
+      Date.now() + 30000
+    );
+
+    return Response.json({
+      success: true,
+      message: "Signal scheduled"
+    });
+  }
+
+  async alarm() {
+    const pending = await this.ctx.storage.get(
+      "pending_signal"
+    );
+
+    if (!pending) return;
+
+    try {
+      const response = await fetch(
+        `${pending.origin}/api/analyze?timeframe=${pending.timeframe}`
+      );
+
+      const data = await response.json();
+
+      const result = data.results?.find(
+        r => r.pair === pending.pair
+      );
+
+      const confirmed =
+        result && result.signal === pending.signal;
+
+      const message = confirmed
+        ? `✅ SIYAL FINAL\n${pending.pair}\n${pending.signal}\nKonfyans: ${result.confidence}%`
+        : `❌ SIGNAL CANCEL\n${pending.pair}\nKondisyon mache a chanje.`;
+
+      await fetch(
+        `https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/sendMessage`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            chat_id: pending.chatId,
+            text: message
+          })
+        }
+      );
+
+    } catch (error) {
+      console.error("SignalTimer error:", error);
+    }
+
+    await this.ctx.storage.delete("pending_signal");
+  }
+}
