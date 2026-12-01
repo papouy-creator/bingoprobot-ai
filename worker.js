@@ -208,15 +208,46 @@ Market data not connected. No live signal available.
 </div>
 </main>
 <script>
-async function analyze(){
- document.getElementById("signal").textContent="ANALYZING...";
- document.getElementById("details").textContent=
- "Waiting for a verified live market data connection.";
- setTimeout(()=>{
- document.getElementById("signal").textContent="NO SIGNAL";
- document.getElementById("details").textContent=
- "No market data available. Avoid entering a trade.";
- },700);
+async function analyze() {
+  const signalEl = document.getElementById("signal");
+  const detailsEl = document.getElementById("details");
+
+  signalEl.textContent = "ANALYZING...";
+  detailsEl.textContent = "Fetching live market data...";
+
+  try {
+    const response = await fetch("/api/analyze");
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || "Analysis failed");
+    }
+
+    const results = data.results || [];
+
+    const best = results
+      .filter(r => r.signal !== "WAIT")
+      .sort((a, b) => b.confidence - a.confidence)[0];
+
+    if (best) {
+      signalEl.textContent =
+        best.pair + " — " + best.signal + " — " +
+        best.confidence + "%";
+    } else {
+      signalEl.textContent = "WAIT — NO SIGNAL";
+    }
+
+    detailsEl.textContent = results.map(r =>
+      r.pair + " | " + r.signal +
+      " | Confidence: " + r.confidence + "%" +
+      (r.rsi ? " | RSI: " + r.rsi : "") +
+      (r.error ? " | " + r.error : "")
+    ).join("\n");
+
+  } catch (error) {
+    signalEl.textContent = "ANALYSIS ERROR";
+    detailsEl.textContent = error.message;
+  }
 }
 fetch("/api/status").then(r=>r.json()).then(d=>{
  document.getElementById("telegram").textContent=
