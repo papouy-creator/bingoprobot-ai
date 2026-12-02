@@ -109,7 +109,6 @@ if (upTrend && buyRSI && lastPrice > e20 && score >= 85) {
 } else if (downTrend && sellRSI && lastPrice < e20 && score >= 85) {
   signal = "SELL";
 }
-
 results.push({
       pair,
       signal,
