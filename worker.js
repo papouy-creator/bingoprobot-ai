@@ -84,17 +84,33 @@ export default {
     const rsi = 100 - (100 / (1 + rs));
 
     let signal = "WAIT";
-    let score = 50;
+let score = 50;
 
-    if (e20 > e50 && rsi > 50 && rsi < 70) {
-      signal = "BUY";
-      score = 70;
-    } else if (e20 < e50 && rsi < 50 && rsi > 30) {
-      signal = "SELL";
-      score = 70;
-    }
+const lastPrice = prices[prices.length - 1];
 
-    results.push({
+const upTrend = e20 > e50;
+const downTrend = e20 < e50;
+
+const buyRSI = rsi > 50 && rsi < 70;
+const sellRSI = rsi < 50 && rsi > 30;
+
+if (upTrend || downTrend) score += 20;
+
+if (upTrend && buyRSI) score += 15;
+if (downTrend && sellRSI) score += 15;
+
+if (upTrend && lastPrice > e20) score += 10;
+if (downTrend && lastPrice < e20) score += 10;
+
+score = Math.min(score, 95);
+
+if (upTrend && buyRSI && lastPrice > e20 && score >= 85) {
+  signal = "BUY";
+} else if (downTrend && sellRSI && lastPrice < e20 && score >= 85) {
+  signal = "SELL";
+}
+
+results.push({
       pair,
       signal,
       confidence: score,
